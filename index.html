@@ -199,6 +199,8 @@ button.d{background:none;color:var(--bad);border:1px solid var(--bad)}
 <div id="sheet" role="dialog" aria-modal="true"><div class="box"></div></div>
 <div id="toast" role="status" aria-live="polite"></div>
 <script>
+function rideNm(n){/* Auf der Rolle ist es keine „Lange Ausfahrt“ */return String(n||"").replace(/^Indoor: /,"").replace(/^Lange Ausfahrt wettkampfnah/,"Wettkampfnahe Einheit").replace(/^Lange Ausfahrt/,"Grundlage")}
+
 const $=s=>document.querySelector(s);
 const ZC=["#7f93a6","#4a90c2","#3fae7a","#d6b22b","#e8801c","#d6392b","#8e3fbf"];
 const ZB=[0,.55,.75,.9,1.05,1.2,1.5,9];
@@ -375,7 +377,7 @@ function stats(w,ftp){const T=tot(w),avg=w.steps.reduce((a,s)=>a+s.d*(s.a+s.b)/2
 function miniSvg(w){const t=document.createElementNS("http://www.w3.org/2000/svg","svg");profSvg(w,t);return t.innerHTML}
 function preview(){const ftp=+$("#ftp").value||250;if(!W){$("#pre").innerHTML="";return}const st=stats(W,ftp);let src="",tdy=false,info="";
  if(CUR==="zwo")src=".zwo-Datei";else if(String(CUR).startsWith("p")){const it=PLAN&&PLAN.items[+String(CUR).slice(1)];if(it){src=it.date?"Von Wattwerk · "+dayL(it.date):"Von Wattwerk";tdy=it.date===todayS()}const m=it&&WO.find(w=>w.n===it.n);if(m)info=m.d||m.s||""}else if(WO[+CUR]){const w=WO[+CUR];src="Bibliothek · "+CATN[catOf(w)];info=w.d||w.s||""}
- $("#pre").innerHTML=`<div class="src${tdy?" tdy":""}">${esc(src)}</div><h3>${esc(W.name)}</h3><div class="trio"><div><b>${durF(st.T)}</b>Dauer</div><div><b>${st.avg} W</b>Ø Leistung</div><div><b>${st.tss}</b>TSS (ca.)</div></div><svg id="pv" viewBox="0 0 1000 120" preserveAspectRatio="none" style="width:100%;height:80px;display:block;border-radius:8px"></svg>${info?`<p class="mut">${esc(info)}</p>`:""}`;profSvg(W,$("#pv"))}
+ $("#pre").innerHTML=`<div class="src${tdy?" tdy":""}">${esc(src)}</div><h3>${esc(rideNm(W.name))}</h3><div class="trio"><div><b>${durF(st.T)}</b>Dauer</div><div><b>${st.avg} W</b>Ø Leistung</div><div><b>${st.tss}</b>TSS (ca.)</div></div><svg id="pv" viewBox="0 0 1000 120" preserveAspectRatio="none" style="width:100%;height:80px;display:block;border-radius:8px"></svg>${info?`<p class="mut">${esc(info)}</p>`:""}`;profSvg(W,$("#pv"))}
 let PLAN=ls.get("plan",null);
 const WD=["So","Mo","Di","Mi","Do","Fr","Sa"],pdl=d=>{const x=new Date(d+"T00:00");return isNaN(x)?"":WD[x.getDay()]+" "+x.getDate()+"."+(x.getMonth()+1)+". · "};
 const todayS=()=>{const x=new Date();return x.getFullYear()+"-"+String(x.getMonth()+1).padStart(2,"0")+"-"+String(x.getDate()).padStart(2,"0")};
@@ -418,11 +420,11 @@ function fillSel(keep){const ok=v=>v!=null&&(String(v).startsWith("p")?!!(PLAN&&
   if(b.dataset.v!=null)selectW(b.dataset.v,true);else if(b.dataset.t){TAB=b.dataset.t;ls.set("tab",TAB);renderList()}else if(b.dataset.c){CAT=b.dataset.c;ls.set("cat",CAT);renderList()}
   else if(b.dataset.x==="past"){PAST=!PAST;renderList()}else if(b.dataset.x==="zwo")$("#zwo").click()});
  const ftpV=()=>+$("#ftp").value||250;
- $("#bFit").addEventListener("click",()=>{if(!W)return;if(W.steps.length>50){toast("Zu viele Abschnitte für Garmin (über 50). Nimm die .zwo-Datei.",true);return}dl(fnOf(W.name)+".fit",fitBytes(W,ftpV()),"application/octet-stream")});
- $("#bZw").addEventListener("click",()=>{if(W)dl(fnOf(W.name)+".zwo",zwoTxt(W),"application/xml")});
+ $("#bFit").addEventListener("click",()=>{if(!W)return;if(W.steps.length>50){toast("Zu viele Abschnitte für Garmin (über 50). Nimm die .zwo-Datei.",true);return}dl(fnOf(rideNm(W.name))+".fit",fitBytes(W,ftpV()),"application/octet-stream")});
+ $("#bZw").addEventListener("click",()=>{if(W)dl(fnOf(rideNm(W.name))+".zwo",zwoTxt(W),"application/xml")});
  $("#bAll").addEventListener("click",async()=>{if(!PLAN)return;let n=0,sk=0;for(const it of PLAN.items){const w=fromWattwerk({n:it.n,b:it.b});if(w.steps.length>50){sk++;continue}dl((it.date?it.date+"_":"")+fnOf(it.n)+".fit",fitBytes(w,ftpV()),"application/octet-stream",true);n++;await new Promise(r=>setTimeout(r,450))}toast(n+" .fit-Dateien gespeichert"+(sk?`, ${sk} mit zu vielen Abschnitten übersprungen (dafür .zwo nehmen)`:"")+".")});
  $("#ftp").addEventListener("change",()=>{const f=+$("#ftp").value;if(f>=50&&f<=600){ls.set("ftp",Math.round(f));preview();document.querySelectorAll("#wlist .wk").forEach(b=>{const st=stats(srcW(b.dataset.v),f),m=b.querySelector(".wt>.mut");if(m)m.textContent=`${durF(st.T)} · ${st.avg} W · ${st.tss} TSS`})}else toast("Bitte eine FTP zwischen 50 und 600 W eingeben.",true)});
- $("#zwo").addEventListener("change",e=>{const f=e.target.files[0];if(!f)return;f.text().then(t=>{try{W=parseZwo(t);CUR="zwo";preview();renderList();window.scrollTo({top:0,behavior:"smooth"});toast("Einheit geladen: "+W.name)}catch(x){toast(x.message,true)}})})})();
+ $("#zwo").addEventListener("change",e=>{const f=e.target.files[0];if(!f)return;f.text().then(t=>{try{W=parseZwo(t);CUR="zwo";preview();renderList();window.scrollTo({top:0,behavior:"smooth"});toast("Einheit geladen: "+rideNm(W.name))}catch(x){toast(x.message,true)}})})})();
 
 /* ---------- Strava ---------- */
 let SV=ls.get("sv",{});const svOn=()=>!!(SV.w&&SV.c&&SV.rt);
@@ -444,7 +446,7 @@ async function svTok(force){if(!svOn())throw new Error("nicht verbunden");if(!fo
  if(!r.ok||!d.access_token){if(r.status===401){SV={w:SV.w,c:SV.c};ls.set("sv",SV);svCard()}throw new Error(r.status===401?"Strava-Zugang abgelaufen, bitte neu verbinden":"Vermittler nicht erreichbar")}
  SV={...SV,at:d.access_token,rt:d.refresh_token||SV.rt,exp:d.expires_at};ls.set("sv",SV);return SV.at}
 async function svUpload(btn,info){btn.disabled=true;const say=m=>{info.innerHTML=m};say("Lade zu Strava hoch …");
- try{const mk=()=>{const f=new FormData();f.append("file",new Blob([tcx()],{type:"application/xml"}),`wattwerk-ride-${stamp()}.tcx`);f.append("data_type","tcx");f.append("trainer","1");f.append("name","Wattwerk · "+W.name);f.append("description",svDesc());f.append("external_id","wattwerk-rolle-"+run.started.getTime());return f};
+ try{const mk=()=>{const f=new FormData();f.append("file",new Blob([tcx()],{type:"application/xml"}),`wattwerk-ride-${stamp()}.tcx`);f.append("data_type","tcx");f.append("trainer","1");f.append("name","Wattwerk · "+rideNm(W.name));f.append("description",svDesc());f.append("external_id","wattwerk-rolle-"+run.started.getTime());return f};
   let tok=await svTok(),r=await fetch(SV.w+"/upload",{method:"POST",headers:{Authorization:"Bearer "+tok},body:mk()});
   if(r.status===401){tok=await svTok(true);r=await fetch(SV.w+"/upload",{method:"POST",headers:{Authorization:"Bearer "+tok},body:mk()})}
   let d=await r.json().catch(()=>({}));if(!r.ok||d.error)throw new Error(d.error||d.message||("Fehler "+r.status));
@@ -462,7 +464,7 @@ function start(dry){const ftp=+$("#ftp").value;if(!(ftp>=50&&ftp<=600)){toast("B
  if(!W){toast("Bitte eine Einheit wählen.",true);return}
  if(!dry&&!cp){toast("Verbinde zuerst die Rolle.",true);return}
  run={ftp,dry,t:0,adj:1,paused:false,over:false,rec:[],last:performance.now(),acc:0,started:new Date(),stepI:-1};
- document.body.classList.add("riding");window.scrollTo(0,0);try{history.pushState({ride:1},"")}catch(x){}$("#setup").hidden=true;$("#exp").hidden=true;$("#svc").hidden=true;$("#done").hidden=true;$("#ride").hidden=false;$("#rName").textContent=W.name+(dry?" · Probelauf":"");profSvg(W,$("#prof"));$("#ride").classList.remove("paused");$("#mS").classList.remove("soon");
+ document.body.classList.add("riding");window.scrollTo(0,0);try{history.pushState({ride:1},"")}catch(x){}$("#setup").hidden=true;$("#exp").hidden=true;$("#svc").hidden=true;$("#done").hidden=true;$("#ride").hidden=false;$("#rName").textContent=rideNm(W.name)+(dry?" · Probelauf":"");profSvg(W,$("#prof"));$("#ride").classList.remove("paused");$("#mS").classList.remove("soon");
  cancelAnimationFrame(RAF);RAF=requestAnimationFrame(anim);try{SCN.start()}catch(e){}
  wake();if(!dry&&proto!=="fec"){cpw([0x07]);}coStart();tick();run.iv=setInterval(tick,250)}
 function curTarget(){const a=pctAt(W,run.t);if(!a)return null;return{...a,w:Math.round(a.p*run.ftp*run.adj)}}
@@ -495,7 +497,7 @@ if(SPK)try{speechSynthesis.addEventListener("voiceschanged",()=>{DEV=null;deVoic
 function audioOn(){try{if(!AC){const A=window.AudioContext||window.webkitAudioContext;if(A)AC=new A()}if(AC&&AC.state==="suspended")AC.resume()}catch(e){}}
 function beep(f,d,v){if(!CS.snd||CS.mute||!AC)return;try{const t=AC.currentTime,o=AC.createOscillator(),g=AC.createGain();o.type="sine";o.frequency.value=f;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v||.25,t+.01);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(AC.destination);o.start(t);o.stop(t+d+.02)}catch(e){}}
 function say(t,force){if(!SPK||(!force&&(!CS.voice||CS.mute)))return;try{const u=new SpeechSynthesisUtterance(t);u.lang="de-DE";const v=deVoice();if(v)u.voice=v;u.rate=1.05;speechSynthesis.cancel();speechSynthesis.speak(u)}catch(e){}}
-const isKraft=()=>!!W&&/niedrige Kadenz|Kraftausdauer/i.test(W.name);
+const isKraft=()=>!!W&&/niedrige Kadenz|Kraftausdauer/i.test(rideNm(W.name));
 const stP=s=>s.ramp?(s.a+s.b)/2:(s.a+s.b)/2,isHard=s=>!s.ramp&&stP(s)>=.8&&s.d>=20;
 const sayDur=s=>{s=Math.round(s);if(s<60)return s+" Sekunden";const m=Math.floor(s/60),x=s%60;if(m>=90){const h=Math.floor(m/60),r=m%60;return h+(h==1?" Stunde":" Stunden")+(r?" "+r+" Minuten":"")}return m+(m==1?" Minute":" Minuten")+(x?" "+x+" Sekunden":"")};
 function coStart(){audioOn();if(SPK&&CS.voice&&!CS.mute)try{speechSynthesis.cancel()}catch(e){}const hard=W.steps.map((s,i)=>isHard(s)?i:-1).filter(i=>i>=0);
@@ -555,7 +557,7 @@ function finish(){if(!run||run.over)return;run.over=true;clearInterval(run.iv);c
  const dist=R.reduce((a,x)=>a+(x[5]||0),0),vav=R.length?dist/R.length:0;run.sum={avg,N,IF,tss,mv,ac,ah,dist,vav};
  if(!run.dry){beep(988,.2,.3);setTimeout(()=>beep(1318,.2,.3),180);setTimeout(()=>beep(1760,.35,.3),360);say(`Geschafft. ${sayDur(R.length)}, ${Math.round(N)} Watt normalisiert. Locker ausrollen.`)}
  $("#ride").hidden=true;$("#done").hidden=false;
- $("#done").innerHTML=`<div class="card"><svg class="okc" viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="24"/><path d="M15 27l7 7 15-15"/></svg><h2>Geschafft: ${esc(W.name)}</h2><p class="mut">${run.dry?"Probelauf ohne Rolle, die Werte sind leer.":"Das Ziel ist auf 40 % der FTP gesenkt. Rolle locker ausrollen."}</p>
+ $("#done").innerHTML=`<div class="card"><svg class="okc" viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="24"/><path d="M15 27l7 7 15-15"/></svg><h2>Geschafft: ${esc(rideNm(W.name))}</h2><p class="mut">${run.dry?"Probelauf ohne Rolle, die Werte sind leer.":"Das Ziel ist auf 40 % der FTP gesenkt. Rolle locker ausrollen."}</p>
  <div class="sum"><div><b>${mmss(R.length)}</b><span class="mut">Dauer</span></div><div><b>${Math.round(avg)} W</b><span class="mut">Ø Leistung</span></div><div><b>${Math.round(N)} W</b><span class="mut">NP</span></div>
  <div><b>${Math.round(tss)}</b><span class="mut">TSS</span></div><div><b>${ac?Math.round(ac):"–"}</b><span class="mut">Ø Trittfrequenz</span></div><div><b>${ah?Math.round(ah):"–"}</b><span class="mut">Ø Puls</span></div><div><b>${kmF(run.sum.dist)} km</b><span class="mut">Strecke</span></div><div><b>${kmh(run.sum.vav)}</b><span class="mut">Ø km/h</span></div></div>
  <div class="row" style="margin-top:12px">${run.dry?"":svOn()?`<button id="bStr">Zu Strava &amp; Garmin</button><button class="g" id="bTcx">.tcx speichern</button>`:`<button id="bGfit">Für Strava &amp; Garmin speichern</button>`}<button class="g" id="bCsv">Nur für Wattwerk (.csv)</button><button class="g" id="bRaw">Sekundendaten (.csv)</button><button class="g" id="bNew">Neue Einheit</button><button class="d" id="bDrop">Fahrt verwerfen</button></div>
@@ -584,9 +586,9 @@ async function shotCanvas(){try{await Promise.race([Promise.all(["700 40px 'Barl
  x.fillStyle="rgba(255,106,61,.06)";x.beginPath();x.moveTo(0,H);[[0,1180],[160,1080],[300,1150],[470,960],[620,1100],[760,1040],[900,1130],[1080,1050],[1080,H]].forEach(q=>x.lineTo(q[0],q[1]));x.fill();
  x.textBaseline="alphabetic";x.fillStyle="#FF6A3D";x.font="700 34px "+BC;if("letterSpacing" in x)x.letterSpacing="8px";x.fillText("WATTWERK",P,110);if("letterSpacing" in x)x.letterSpacing="0px";
  x.fillStyle="#8C9AA8";x.font="400 32px "+BF;x.textAlign="right";x.fillText(run.started.toLocaleDateString("de-DE",{weekday:"short",day:"numeric",month:"long",year:"numeric"}),Wd-P,110);x.textAlign="left";
- const mw=Wd-2*P,fw=f=>{x.font=`700 ${f}px ${BC}`;return x.measureText(W.name).width<=mw};let fs=92,ln=[W.name],dy=0;while(fs>64&&!fw(fs))fs-=4;
- if(!fw(fs)){const wd=W.name.split(/\s+/),two=f=>{x.font=`700 ${f}px ${BC}`;let best=null;for(let k=1;k<wd.length;k++){const a=wd.slice(0,k).join(" "),b=wd.slice(k).join(" "),m=Math.max(x.measureText(a).width,x.measureText(b).width);if(m<=mw&&(!best||m<best.m))best={a,b,m}}return best};
-  fs=72;let b2=two(fs);while(!b2&&fs>44){fs-=4;b2=two(fs)}if(b2){ln=[b2.a,b2.b];dy=Math.round(fs*1.05)}else{x.font=`700 ${fs}px ${BC}`;let nm=W.name;while(x.measureText(nm+"…").width>mw&&nm.length>4)nm=nm.slice(0,-1);ln=[nm+"…"]}}
+ const mw=Wd-2*P,fw=f=>{x.font=`700 ${f}px ${BC}`;return x.measureText(rideNm(W.name)).width<=mw};let fs=92,ln=[rideNm(W.name)],dy=0;while(fs>64&&!fw(fs))fs-=4;
+ if(!fw(fs)){const wd=rideNm(W.name).split(/\s+/),two=f=>{x.font=`700 ${f}px ${BC}`;let best=null;for(let k=1;k<wd.length;k++){const a=wd.slice(0,k).join(" "),b=wd.slice(k).join(" "),m=Math.max(x.measureText(a).width,x.measureText(b).width);if(m<=mw&&(!best||m<best.m))best={a,b,m}}return best};
+  fs=72;let b2=two(fs);while(!b2&&fs>44){fs-=4;b2=two(fs)}if(b2){ln=[b2.a,b2.b];dy=Math.round(fs*1.05)}else{x.font=`700 ${fs}px ${BC}`;let nm=rideNm(W.name);while(x.measureText(nm+"…").width>mw&&nm.length>4)nm=nm.slice(0,-1);ln=[nm+"…"]}}
  x.font=`700 ${fs}px ${BC}`;x.fillStyle="#EAF0F5";ln.forEach((t,i)=>x.fillText(t,P,215+i*dy));
  const ii=ivStats();x.fillStyle="#8C9AA8";x.font="400 34px "+BF;x.fillText(ii?`${ii.label} · Ø ${ii.avg} W`:`Im Schnitt ${Math.round(s.avg/ft*100)} % deiner FTP`,P,268+dy);
  const cx=P,cy=330+dy,cw=Wd-2*P,ch=380-dy;x.fillStyle="rgba(255,255,255,.03)";rr(cx-20,cy-20,cw+40,ch+60,28);x.fill();
@@ -606,12 +608,12 @@ async function shotCanvas(){try{await Promise.race([Promise.all(["700 40px 'Barl
 async function shotMake(){const box=$("#shotBox");if(!box)return;try{const c=await shotCanvas(),blob=await new Promise(r=>c.toBlob(r,"image/png"));if(!blob)throw 0;const fn=`wattwerk-ride-${stamp()}.png`,file=new File([blob],fn,{type:"image/png"}),url=URL.createObjectURL(blob);
   let canSh=false;try{canSh=!!(navigator.canShare&&navigator.canShare({files:[file]}))}catch(e){}
   box.innerHTML=`<img alt="Bild deiner Fahrt für Strava" src="${url}"><div class="row">${canSh?`<button id="bShare">Bild teilen</button>`:""}<button class="${canSh?"g":""}" id="bShot">Bild speichern</button></div><p class="mut">Strava erlaubt Apps keine Fotos. Füge das Bild in der Strava-App bei der Aktivität über „Bearbeiten“ hinzu.</p>`;
-  const sh=$("#bShare");if(sh)sh.onclick=async()=>{try{await navigator.share({files:[file],title:"Wattwerk · "+W.name})}catch(e){if(e&&e.name!=="AbortError")toast("Teilen hat nicht geklappt. Speichere das Bild stattdessen.",true)}};
+  const sh=$("#bShare");if(sh)sh.onclick=async()=>{try{await navigator.share({files:[file],title:"Wattwerk · "+rideNm(W.name)})}catch(e){if(e&&e.name!=="AbortError")toast("Teilen hat nicht geklappt. Speichere das Bild stattdessen.",true)}};
   $("#bShot").onclick=()=>{const a=document.createElement("a");a.href=url;a.download=fn;document.body.appendChild(a);a.click();a.remove();toast("Gespeichert: "+fn)}}
  catch(e){box.innerHTML=`<p class="mut">Das Bild konnte nicht erstellt werden.</p>`}}
 const stamp=()=>{const d=run.started;return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate())+"-"+pad(d.getHours())+pad(d.getMinutes())};
 function iso(d){return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate())+"T"+pad(d.getHours())+":"+pad(d.getMinutes())+":"+pad(d.getSeconds())}
-function wwCsv(){const s=run.sum;return"Activity ID,Activity Date,Activity Name,Activity Type,Moving Time,Average Watts,Weighted Average Power\n"+[run.started.getTime(),iso(run.started),'"'+("Wattwerk Ride: "+W.name).replace(/"/g,'""')+'"',"Virtual Ride",s.mv||run.rec.length,Math.round(s.avg),Math.round(s.N)].join(",")+"\n"}
+function wwCsv(){const s=run.sum;return"Activity ID,Activity Date,Activity Name,Activity Type,Moving Time,Average Watts,Weighted Average Power\n"+[run.started.getTime(),iso(run.started),'"'+("Wattwerk Ride: "+rideNm(W.name)).replace(/"/g,'""')+'"',"Virtual Ride",s.mv||run.rec.length,Math.round(s.avg),Math.round(s.N)].join(",")+"\n"}
 function saveFit(){if(run&&!run.fitSaved){run.fitSaved=1;dl(`wattwerk-ride-${stamp()}.fit`,actFit(),"application/octet-stream")}}
 function actFit(){const R=run.rec,t0=Math.floor(run.started.getTime()/1000)-631065600,ft=run.ftp,s=run.sum,n=R.length,d=[],u8=v=>d.push(v&255),u16=v=>{u8(v);u8(v>>8)},u32=v=>{u16(v);u16(v>>>16)};
  const def=(id,gm,f)=>{u8(64|id);u8(0);u8(0);u16(gm);u8(f.length);f.forEach(x=>{u8(x[0]);u8(x[1]);u8(x[2])})},b8=v=>v>0?Math.min(254,Math.round(v)):255,b16=v=>v>0?Math.min(65534,Math.round(v)):65535;
@@ -638,7 +640,7 @@ function tcx(){const R=run.rec,t0=run.started.getTime(),z=ms=>new Date(ms).toISO
 <TrainingCenterDatabase xmlns="http://www.garmin.com/xmlschemas/TrainingCenterDatabase/v2" xmlns:ns3="http://www.garmin.com/xmlschemas/ActivityExtension/v2">
 <Activities><Activity Sport="Biking"><Id>${z(t0)}</Id><Lap StartTime="${z(t0)}"><TotalTimeSeconds>${R.length}</TotalTimeSeconds><DistanceMeters>${Math.round(s.dist||0)}</DistanceMeters><Calories>${kj}</Calories>${s.ah?`<AverageHeartRateBpm><Value>${Math.round(s.ah)}</Value></AverageHeartRateBpm><MaximumHeartRateBpm><Value>${Math.round(mh)}</Value></MaximumHeartRateBpm>`:""}<Intensity>Active</Intensity>${s.ac?`<Cadence>${Math.round(s.ac)}</Cadence>`:""}<TriggerMethod>Manual</TriggerMethod><Track>
 ${tp}
-</Track></Lap><Notes>${esc("Wattwerk Ride: "+W.name)}</Notes></Activity></Activities></TrainingCenterDatabase>
+</Track></Lap><Notes>${esc("Wattwerk Ride: "+rideNm(W.name))}</Notes></Activity></Activities></TrainingCenterDatabase>
 `}
 function rawCsv(){return"sekunde,watt,trittfrequenz,puls\n"+run.rec.map((r,i)=>[i+1,r[0],Math.round(r[1]),r[2]].join(",")).join("\n")+"\n"}
 function dl(fn,txt,type,quiet){const u=URL.createObjectURL(new Blob([txt],{type}));const a=document.createElement("a");a.href=u;a.download=fn;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);if(!quiet)toast("Gespeichert: "+fn)}
