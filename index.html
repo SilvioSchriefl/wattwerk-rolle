@@ -183,11 +183,12 @@ button.d{background:none;color:var(--bad);border:1px solid var(--bad)}
   <button id="bPause">Pause</button>
   <button class="g" id="bDown" aria-label="Intensität 5 Prozent weniger">−5 %</button>
   <button class="g" id="bUp" aria-label="Intensität 5 Prozent mehr">+5 %</button>
-  <button class="g" id="bSkip">Abschnitt überspringen</button>
+  <button class="g" id="bExt" aria-label="Aktuellen Abschnitt um 5 Minuten verlängern">Länger +5 min</button>
+  <button class="g" id="bSkip" aria-label="Abschnitt überspringen">Überspringen</button>
   <button class="g" id="bSnd" aria-pressed="false">Ton aus</button>
   <button class="g" id="bEnd">Beenden</button>
  </div>
- <p class="mut kbd">Tastatur: Leertaste Pause, Pfeil hoch/runter Intensität, Pfeil rechts nächster Abschnitt, M Ton aus/an.</p>
+ <p class="mut kbd">Tastatur: Leertaste Pause, Pfeil hoch/runter Intensität, Plus Abschnitt +5 min, Pfeil rechts nächster Abschnitt, M Ton aus/an. Hörst du auf zu treten, pausiert die Einheit automatisch.</p>
 </div>
 <div id="done" hidden></div>
 <div class="card" id="svc"></div>
@@ -470,6 +471,10 @@ function start(dry){const ftp=+$("#ftp").value;if(!(ftp>=50&&ftp<=600)){toast("B
 function curTarget(){const a=pctAt(W,run.t);if(!a)return null;return{...a,w:Math.round(a.p*run.ftp*run.adj)}}
 function sendTarget(force){if(!run||run.dry)return;const c=curTarget();if(!c)return;setPower(run.paused?Math.round(run.ftp*.4):c.w,force)}
 function tick(){if(!run||run.over)return;const now=performance.now(),dt=(now-run.last)/1000;run.last=now;
+ /* Auto-Pause: 3 s ohne Leistung (0 W oder keine Daten von der Rolle) -> pausieren; ab 30 W für 1,5 s automatisch weiter */
+ if(!run.dry&&(cp||trKnown)){const pw=Date.now()-D.pt<3000?D.p:0;
+  if(!run.paused){if(pw<=5){run.z=(run.z||0)+dt;if(run.z>=3&&run.t>0.5){run.paused=true;run.auto=true;run.z=0;run.r=0;sendTarget(true);toast("Automatisch pausiert. Tritt einfach weiter, dann geht es weiter.")}}else run.z=0}
+  else if(run.auto){if(pw>=30){run.r=(run.r||0)+dt;if(run.r>=1.5){run.paused=false;run.auto=false;run.r=0;sendTarget(true);toast("Weiter geht's.");const c0=curTarget();if(c0)coStep(c0)}}else run.r=0}}
  if(!run.paused){run.t+=dt;run.acc+=dt;while(run.acc>=1){run.acc-=1;const fr=x=>Date.now()-x<3000;const ta=pctAt(W,run.t);run.rec.push([fr(D.pt)?D.p:0,fr(D.ct)?D.c:0,fr(D.ht)?D.h:0,ta?ta.i:-1,ta?Math.round(ta.p*1000)/1000:0]);const r=run.rec[run.rec.length-1];r[5]=vOf(r[0]);run.dist=(run.dist||0)+r[5]}}
  const T=tot(W);if(run.t>=T){finish();return}
  const c=curTarget();if(c.i!==run.stepI){run.stepI=c.i;if(c.i>0){pop();if(!run.dry)toast("Nächster Abschnitt: "+Math.round(c.w)+" W")}if(!run.paused)coStep(c)}
@@ -484,9 +489,12 @@ function paint(c,T){const fr=x=>Date.now()-x<3000,r=run.rec.slice(-3).map(x=>x[0
  const n=W.steps[c.i+1];$("#vNext").textContent=n?`danach ${Math.round((n.ramp?n.a:(n.a+n.b)/2)*run.ftp*run.adj)} W für ${mmss(n.d)}`:"letzter Abschnitt";
  $("#vEl").textContent=mmss(run.t);$("#vRem").textContent="noch "+mmss(T-run.t);$("#vAdj").textContent="Intensität "+Math.round(run.adj*100)+" %";
  $("#mS").classList.toggle("soon",!run.paused&&c.left<=5&&c.i<W.steps.length-1);$("#ride").classList.toggle("paused",run.paused);
- $("#rState").textContent=run.paused?"pausiert":(run.dry?"Probelauf":(ctl?"ERG aktiv":"nur Anzeige"));$("#bPause").textContent=run.paused?"Weiter":"Pause"}
-function pause(){if(!run||run.over)return;run.paused=!run.paused;run.last=performance.now();sendTarget(true);toast(run.paused?"Pausiert, Ziel auf 40 % der FTP gesenkt.":"Weiter geht's.");tick()}
+ $("#rState").textContent=run.paused?(run.auto?"automatisch pausiert":"pausiert"):(run.dry?"Probelauf":(ctl?"ERG aktiv":"nur Anzeige"));$("#bPause").textContent=run.paused?"Weiter":"Pause"}
+function pause(){if(!run||run.over)return;run.paused=!run.paused;run.auto=false;run.z=0;run.r=0;run.last=performance.now();sendTarget(true);toast(run.paused?"Pausiert, Ziel auf 40 % der FTP gesenkt.":"Weiter geht's.");tick()}
 function adj(d){if(!run||run.over)return;run.adj=Math.max(.5,Math.min(1.3,Math.round((run.adj+d)*100)/100));sendTarget(true);tick()}
+function ext(){if(!run||run.over)return;const c=curTarget();if(!c)return;if(!run.wc){W=JSON.parse(JSON.stringify(W));run.wc=1}
+ const st=W.steps[c.i];if(st.ramp)W.steps.splice(c.i+1,0,{d:300,a:st.b,b:st.b});else st.d+=300;run.ext=(run.ext||0)+5;profSvg(W,$("#prof"));
+ toast("Abschnitt um 5 min verlängert"+(run.ext>5?" (insgesamt +"+run.ext+" min)":""));try{navigator.vibrate&&navigator.vibrate(12)}catch(e){}tick()}
 function skip(){if(!run||run.over)return;const c=curTarget();if(c){run.t+=c.left+.01;tick()}}
 
 /* ---------- Live-Coaching ---------- */
@@ -648,14 +656,14 @@ function dl(fn,txt,type,quiet){const u=URL.createObjectURL(new Blob([txt],{type}
 $("#bTr").onclick=()=>connectTr(false);$("#bRe").onclick=()=>{const k=!tr?"tr":"hr",dev=k=="tr"?trKnown:hrKnown;
  if(dev&&!RC[k].gave){RC[k].n=0;rcPlan(k,true);return}if(k=="tr")connectTr(false);else connectHr()};
 let NOPOP=false;addEventListener("popstate",()=>{if(NOPOP){NOPOP=false;return}if(SHEET){SHEET(null);try{history.pushState({ride:1},"")}catch(x){}return}if(run&&!run.over){try{history.pushState({ride:1},"")}catch(x){}toast("Zum Beenden unten auf „Beenden“ tippen.")}else if(document.body.classList.contains("riding")){const b=$("#bNew");if(b)b.click()}});$("#bHr").onclick=connectHr;$("#bGo").onclick=()=>start(false);
-$("#bPause").onclick=pause;$("#bUp").onclick=()=>adj(.05);$("#bDown").onclick=()=>adj(-.05);$("#bSkip").onclick=skip;$("#bSnd").onclick=toggleMute;
+$("#bPause").onclick=pause;$("#bUp").onclick=()=>adj(.05);$("#bDown").onclick=()=>adj(-.05);$("#bSkip").onclick=skip;$("#bExt").onclick=ext;$("#bSnd").onclick=toggleMute;
 let SHEET=null;function sheet(title,text,btns){if(SHEET)SHEET(null);return new Promise(res=>{const s=$("#sheet");s.querySelector(".box").innerHTML=`<h2>${esc(title)}</h2>${text?`<p class="mut">${esc(text)}</p>`:""}`+btns.map((b,i)=>`<button class="${b.c||""}" data-i="${i}">${esc(b.t)}</button>`).join("");
  SHEET=v=>{s.classList.remove("on");SHEET=null;res(v)};s.querySelectorAll("button").forEach(x=>x.onclick=()=>SHEET&&SHEET(btns[+x.dataset.i].v));s.onclick=e=>{if(e.target===s&&SHEET)SHEET(null)};s.classList.add("on");const f=s.querySelector("button");f&&f.focus({preventScroll:true})})}
 function discard(){if(!run||run.over)return;run.over=true;if(SPK)try{speechSynthesis.cancel()}catch(e){}clearInterval(run.iv);cancelAnimationFrame(RAF);RAF=0;try{SCN.stop()}catch(e){}try{wl&&wl.release()}catch(e){}if(!run.dry&&cp)setPower(Math.round(run.ftp*.4),true);
  $("#ride").hidden=true;$("#setup").hidden=false;$("#exp").hidden=false;$("#svc").hidden=false;run=null;document.body.classList.remove("riding");window.scrollTo(0,0);if(history.state&&history.state.ride){NOPOP=true;history.back()}toast("Einheit verworfen.")}
 $("#bEnd").onclick=async()=>{if(!run||run.over)return;const v=await sheet("Einheit beenden?",`Bisher ${mmss(run.rec.length)} gefahren.`,[{t:"Beenden und auswerten",v:"end"},{t:"Einheit verwerfen",c:"d",v:"drop"},{t:"Weiterfahren",c:"g",v:null}]);if(!run||run.over)return;
  if(v==="end")finish();else if(v==="drop"){const w=await sheet("Wirklich verwerfen?","Die Fahrt wird nicht gespeichert und nicht hochgeladen.",[{t:"Verwerfen",c:"d",v:1},{t:"Weiterfahren",c:"g",v:0}]);if(w&&run&&!run.over)discard()}};
-addEventListener("keydown",e=>{if(SHEET){if(e.key==="Escape"){e.preventDefault();SHEET(null)}return}if(!run||run.over||e.target.tagName==="INPUT"||e.target.tagName==="SELECT")return;if(e.code==="Space"){e.preventDefault();pause()}else if(e.key==="ArrowUp"){e.preventDefault();adj(.05)}else if(e.key==="ArrowDown"){e.preventDefault();adj(-.05)}else if(e.key==="ArrowRight"){e.preventDefault();skip()}else if(e.key==="m"||e.key==="M"){e.preventDefault();toggleMute()}});
+addEventListener("keydown",e=>{if(SHEET){if(e.key==="Escape"){e.preventDefault();SHEET(null)}return}if(!run||run.over||e.target.tagName==="INPUT"||e.target.tagName==="SELECT")return;if(e.code==="Space"){e.preventDefault();pause()}else if(e.key==="ArrowUp"){e.preventDefault();adj(.05)}else if(e.key==="ArrowDown"){e.preventDefault();adj(-.05)}else if(e.key==="ArrowRight"){e.preventDefault();skip()}else if(e.key==="+"){e.preventDefault();ext()}else if(e.key==="m"||e.key==="M"){e.preventDefault();toggleMute()}});
 addEventListener("beforeunload",e=>{if(run&&!run.over){e.preventDefault();e.returnValue=""}});
 </script>
 <script>
