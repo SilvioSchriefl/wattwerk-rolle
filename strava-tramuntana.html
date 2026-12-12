@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#15181c">
+<title>Weiter zu Team Tramuntana</title>
+<!--
+  Team Tramuntana nutzt die Strava-App von Wattwerk Ride mit. Strava erlaubt pro App nur eine
+  Rückkehr-Domain (silvioschriefl.github.io). Diese Seite reicht die Antwort von Strava deshalb
+  sofort an Team Tramuntana weiter. Ziel ist fest eingetragen, nur bekannte Felder werden übernommen.
+-->
+<style>
+  html, body { margin: 0; height: 100%; background: #15181c; color: #e9ebee; font: 300 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { display: grid; place-items: center; height: 100%; text-align: center; }
+  .ring { width: 44px; height: 44px; margin: 0 auto 18px; border: 2px solid #2b3036; border-top-color: #fc5200; border-radius: 50%; animation: turn .9s linear infinite; }
+  @keyframes turn { to { transform: rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) { .ring { animation: none; } }
+  a { color: #c9b48a; }
+  p { margin: 0; color: #a9afb7; }
+</style>
+</head>
+<body>
+<main>
+  <div>
+    <div class="ring" aria-hidden="true"></div>
+    <p id="msg">Einen Moment, es geht weiter zu Team Tramuntana …</p>
+  </div>
+</main>
+<script>
+  (function () {
+    var TARGET = 'https://team-tramuntana.pages.dev/api/strava/callback';
+    var from = new URLSearchParams(location.search), to = new URLSearchParams();
+    ['code', 'state', 'scope', 'error'].forEach(function (k) {
+      var v = from.get(k);
+      if (v !== null && v.length <= 300) to.set(k, v);
+    });
+    if (!to.has('state')) {
+      document.getElementById('msg').innerHTML = 'Hier fehlt die Antwort von Strava. <a href="https://team-tramuntana.pages.dev/ich">Zurück zu Team Tramuntana</a>';
+      return;
+    }
+    location.replace(TARGET + '?' + to.toString());
+  })();
+</script>
+<noscript><p>Bitte JavaScript einschalten, damit es weitergeht.</p></noscript>
+</body>
+</html>
